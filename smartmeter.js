@@ -16,11 +16,13 @@ const utils = require('@iobroker/adapter-core'); // Get common adapter utils
 const SmartmeterObis = require('smartmeter-obis');
 let smTransport;
 const { SerialPort } = require('serialport');
+const { registerUsedResource } = require('./lib/usedResources');
 
 const smValues = {};
 
 let stopInProgress = false;
 let connected = null;
+let usedSerialPortReported = false;
 let adapter;
 
 let Sentry;
@@ -147,6 +149,13 @@ function setConnected(isConnected) {
             else if (adapter && adapter.log) adapter.log.debug('connected set to ' + connected);
         });
     }
+}
+
+function reportUsedSerialPort() {
+    // smartmeter-obis opens the serial port itself, so the first data shows that it is open
+    if (usedSerialPortReported || adapter.config.transport.indexOf('Serial') !== 0) return;
+    usedSerialPortReported = true;
+    registerUsedResource(adapter, 'serialPort', { port: adapter.config.transportSerialPort }).catch(() => {});
 }
 
 function startAdapter(options) {
@@ -370,6 +379,7 @@ async function storeObisData(err, obisResult) {
         return;
     }
     setConnected(true);
+    reportUsedSerialPort();
     let updateCount = 0;
     for (const obisId in obisResult) {
         if (stopInProgress) return;
